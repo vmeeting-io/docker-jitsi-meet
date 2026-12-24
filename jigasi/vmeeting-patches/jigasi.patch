@@ -1,0 +1,91 @@
+--- a/src/main/java/org/jitsi/jigasi/transcription/Participant.java
++++ b/src/main/java/org/jitsi/jigasi/transcription/Participant.java
+@@ -14,6 +14,8 @@
+  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  * See the License for the specific language governing permissions and
+  * limitations under the License.
++ *
++ * Modified for vmeeting: see jigasi/vmeeting-patches/jigasi.patch.
+  */
+ package org.jitsi.jigasi.transcription;
+ 
+@@ -60,8 +62,10 @@
+      * 1920 bytes, so the size should be a multiple of 1920. Using
+      * 25 results in 20 ms * 25 packets = 500 ms of audio being buffered
+      * locally before being send to the TranscriptionService
++     *
++     * vmeeting: 5 packets (100 ms), as a silent participant sends no audio to flush the buffer.
+      */
+-    private static final int BUFFER_SIZE = EXPECTED_AUDIO_LENGTH * 25;
++    private static final int BUFFER_SIZE = EXPECTED_AUDIO_LENGTH * 5;
+ 
+     /**
+      * Whether we should buffer locally before sending
+--- a/src/main/java/org/jitsi/jigasi/transcription/VoskTranscriptionService.java
++++ b/src/main/java/org/jitsi/jigasi/transcription/VoskTranscriptionService.java
+@@ -14,6 +14,8 @@
+  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  * See the License for the specific language governing permissions and
+  * limitations under the License.
++ *
++ * Modified for vmeeting: see jigasi/vmeeting-patches/jigasi.patch.
+  */
+ package org.jitsi.jigasi.transcription;
+ 
+@@ -180,7 +182,7 @@
+         {
+             generateWebsocketUrl(participant);
+             VoskWebsocketStreamingSession streamingSession = new VoskWebsocketStreamingSession(
+-                    participant.getDebugName());
++                    participant.getDebugName(), withRoom(websocketUrl, participant));
+             streamingSession.transcriptionTag = participant.getTranslationLanguage();
+             if (streamingSession.transcriptionTag == null)
+             {
+@@ -194,6 +196,31 @@
+         }
+     }
+ 
++    /**
++     * vmeeting: adds "room=<room JID>" so the STT bridge knows which meeting the audio is from.
++     */
++    private static String withRoom(String url, Participant participant)
++    {
++        Transcriber transcriber = participant.getTranscriber();
++        String room = transcriber == null ? null : transcriber.getRoomName();
++
++        if (url == null || room == null || room.isEmpty())
++        {
++            return url;
++        }
++
++        try
++        {
++            return url + (url.contains("?") ? "&" : "?") + "room="
++                + URLEncoder.encode(room, java.nio.charset.StandardCharsets.UTF_8);
++        }
++        catch (Exception e)
++        {
++            logger.warn("Could not add the room to the websocket URL", e);
++            return url;
++        }
++    }
++
+     @Override
+     public boolean supportsFragmentTranscription()
+     {
+@@ -236,13 +263,13 @@
+          */
+         private UUID uuid = UUID.randomUUID();
+ 
+-        VoskWebsocketStreamingSession(String debugName)
++        VoskWebsocketStreamingSession(String debugName, String url)
+             throws Exception
+         {
+             this.debugName = debugName;
+             WebSocketClient ws = new WebSocketClient();
+             ws.start();
+-            ws.connect(this, new URI(websocketUrl));
++            ws.connect(this, new URI(url));
+         }
+ 
+         @OnWebSocketClose

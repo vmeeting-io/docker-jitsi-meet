@@ -16,6 +16,15 @@ RUN \
 	apt-dpkg-wrap apt-get install -y jigasi=${JIGASI_VERSION} jq && \
 	apt-cleanup
 
+# Jigasi sources changed by vmeeting-patches/jigasi.patch, built into the jar so a broken patch fails the build.
+COPY vmeeting-patches/src/ /tmp/vmeeting-patches/
+RUN \
+	mkdir /tmp/vmeeting-patches-classes && \
+	javac -nowarn --release 11 -cp "/usr/share/jigasi/jigasi.jar:/usr/share/jigasi/lib/*" \
+		-d /tmp/vmeeting-patches-classes $(find /tmp/vmeeting-patches -name '*.java') && \
+	jar uf /usr/share/jigasi/jigasi.jar -C /tmp/vmeeting-patches-classes . && \
+	rm -rf /tmp/vmeeting-patches /tmp/vmeeting-patches-classes
+
 COPY rootfs/ /
 
 RUN chmod 755 /wait-for-it.sh
