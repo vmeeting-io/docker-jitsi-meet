@@ -63,9 +63,15 @@ do
             /config/${fname}
         fi
 
-        if [[ $ENABLE_RECORDING -eq 1 || x$ENABLE_RECORDING == xtrue ]]; then
+        # Recorders and the Jigasi transcriber join from the recorder domain; keep them out of the participant list.
+        if [[ $ENABLE_RECORDING -eq 1 || x$ENABLE_RECORDING == xtrue || $ENABLE_TRANSCRIPTIONS -eq 1 || "$ENABLE_TRANSCRIPTIONS" == "true" ]]; then
             sed -i \
                 -e "/\/\/ Recording.*/a hiddenDomain: '$XMPP_RECORDER_DOMAIN'," \
+                /config/${fname}
+        fi
+
+        if [[ $ENABLE_RECORDING -eq 1 || x$ENABLE_RECORDING == xtrue ]]; then
+            sed -i \
                 -e "s#// fileRecordingsEnabled:.*#fileRecordingsEnabled: true,#" \
                 -e "s#// liveStreamingEnabled:.*#liveStreamingEnabled: true,#" \
             /config/${fname}
