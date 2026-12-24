@@ -1,0 +1,17 @@
+# Local dev image: the released web image with only the jitsi-meet bundle and css rebuilt from this source.
+ARG VMEETING_TAG
+FROM theun/web:${VMEETING_TAG} AS released
+
+# Bundle on the build machine's CPU: webpack under amd64 emulation on Apple Silicon is too slow.
+FROM --platform=$BUILDPLATFORM node:20-bookworm AS bundle
+WORKDIR /web/jitsi-meet
+COPY --from=released /web/jitsi-meet/ ./
+COPY jitsi-meet/ ./
+RUN make compile deploy-appbundle deploy-css
+
+FROM released
+COPY jitsi-meet/ /web/jitsi-meet/
+COPY --from=bundle /web/jitsi-meet/libs/ /web/jitsi-meet/libs/
+COPY --from=bundle /web/jitsi-meet/css/all.css /web/jitsi-meet/css/all.css
+COPY rootfs/ /
+RUN chmod 755 /wait-for-it.sh
