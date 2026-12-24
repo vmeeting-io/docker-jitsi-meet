@@ -57,8 +57,9 @@ do
                 exit 1
             fi
 
-            sed -i \
-            -e "s#// websocket:.*#websocket: '${PUBLIC_URL_EFFECTIVE/http/ws}/xmpp-websocket',#" \
+            # The template may ship the websocket line uncommented, so match it with or without "//".
+            sed -i -E \
+            -e "s#^([[:space:]]*)(//[[:space:]]*)?websocket:.*#\1websocket: '${PUBLIC_URL_EFFECTIVE/http/ws}/xmpp-websocket',#" \
             /config/${fname}
         fi
 
